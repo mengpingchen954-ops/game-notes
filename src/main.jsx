@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Menu,ChevronRight,Download,FilePenLine,Check,AlertCircle,X,Plus} from 'lucide-react';
 import {Sidebar,GameDetail,LibraryView,TemplateView,StudioGuide,Editor,ConfirmDialog,studioModules} from './components';
-import {STORAGE_KEY,SORT_KEY,loadSort,loadLibrary,blankRecord,backup,parseBackup,mergeRecords,download,markdown} from './model';
+import {STORAGE_KEY,SORT_KEY,loadSort,loadLibrary,localLibrary,blankRecord,backup,parseBackup,mergeRecords,download,markdown} from './model';
 import {hydrateAttachments,removeUnreferencedAttachments,storeRecordAttachments,withoutAttachmentData} from './attachmentStore';
 import './styles.css';
 
@@ -39,15 +39,22 @@ function hashForView(view) {
 
 function App(){
  const [initial]=useState(loadLibrary);const [records,setRecords]=useState(initial.records);const [error,setError]=useState(initial.error);
- const [view,setView]=useState(viewFromHash(window.location.hash)|| (initial.records.length?'detail':'library'));const [activeId,setActiveId]=useState(initial.records[0]?.id);const [editing,setEditing]=useState(null);const [dirty,setDirty]=useState(false);const [mobile,setMobile]=useState(false);const [toast,setToast]=useState('');const [confirm,setConfirm]=useState(null);const fileInput=useRef(null);
+ const [view,setView]=useState(viewFromHash(window.location.hash)||'library');const [activeId,setActiveId]=useState(initial.records[0]?.id);const [editing,setEditing]=useState(null);const [dirty,setDirty]=useState(false);const [mobile,setMobile]=useState(false);const [toast,setToast]=useState('');const [confirm,setConfirm]=useState(null);const fileInput=useRef(null);
  const [sort,setSort]=useState(loadSort);const [importanceSaving,setImportanceSaving]=useState(false);
  const record=records.find(r=>r.id===activeId);
- useEffect(()=>{let active=true;(async()=>{try{const hydrated=await hydrateAttachments(initial.records);if(!active)return;setRecords(hydrated);localStorage.setItem(STORAGE_KEY,backup(withoutAttachmentData(hydrated)));await removeUnreferencedAttachments(hydrated);}catch{if(active)setError(current=>current||'附件存储不可用，请导出备份后再继续编辑。');}})();return()=>{active=false;};},[initial.records]);
+ useEffect(()=>{
+  if(initial.error)return;
+  let active=true;
+  hydrateAttachments(initial.records,{includePublished:false}).then(hydrated=>{
+   if(active)setRecords(current=>current===initial.records?hydrated:current);
+  }).catch(()=>{if(active)setError('本地附件读取失败，请检查浏览器存储。');});
+  return ()=>{active=false;};
+ },[initial]);
  useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(''),4500);return()=>clearTimeout(t);},[toast]);
  useEffect(()=>{const handler=e=>{if(dirty){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',handler);return()=>window.removeEventListener('beforeunload',handler);},[dirty]);
  useEffect(()=>{const syncRoute=()=>{const route=viewFromHash(window.location.hash);if(route){setView(route);setEditing(null);setMobile(false);}else setView(current=>current==='plan'||current==='lab'||current.startsWith('lab:')||current==='world-silicon-era'?'library':current);};window.addEventListener('hashchange',syncRoute);window.addEventListener('popstate',syncRoute);return()=>{window.removeEventListener('hashchange',syncRoute);window.removeEventListener('popstate',syncRoute);};},[]);
  function updatePlanUrl(v){const hash=hashForView(v);if(window.location.hash===hash)return;if(hash)window.location.hash=hash;else{const url=new URL(window.location.href);url.hash='';window.history.pushState(null,'',url);}}
- async function persist(next){if(initial.error&&error){setToast('请先导出原始数据并修复备份，避免覆盖现有资料。');return false;}try{await storeRecordAttachments(next);localStorage.setItem(STORAGE_KEY,backup(withoutAttachmentData(next)));await removeUnreferencedAttachments(next);setRecords(next);setError('');return true;}catch{setError('保存失败：附件存储空间不足或不可用。请保留当前编辑内容，并导出备份。');return false;}}
+ async function persist(next){if(initial.error&&error){setToast('请先导出原始数据并修复备份，避免覆盖现有资料。');return false;}try{await storeRecordAttachments(next);localStorage.setItem(STORAGE_KEY,localLibrary(withoutAttachmentData(next)));await removeUnreferencedAttachments(next);setRecords(next);setError('');return true;}catch{setError('保存失败：附件存储空间不足或不可用。请保留当前编辑内容，并导出备份。');return false;}}
  function changeSort(value){setSort(value);try{localStorage.setItem(SORT_KEY,value);}catch{setToast('排序已切换，但当前浏览器无法记住此设置。');}}
  async function toggleImportant(id){
   if(importanceSaving)return;
@@ -62,8 +69,13 @@ function App(){
  function create(kind){navigate(()=>{updatePlanUrl('editor');setEditing({record:blankRecord(kind==='analysis'?'analysis':'note'),isNew:true});setView('editor');setMobile(false);setDirty(false);window.scrollTo(0,0);});}
  function edit(){setEditing({record:structuredClone(record),isNew:false});setView('editor');setDirty(false);window.scrollTo(0,0);}
  async function save(draft){const next=editing.isNew?[draft,...records]:records.map(r=>r.id===draft.id?draft:r);if(await persist(next)){setActiveId(draft.id);setView('detail');setEditing(null);setDirty(false);setToast((draft.kind==='note'?'笔记':'分析')+'已保存到当前浏览器');window.scrollTo(0,0);}}
- function exportAll(){if(initial.error&&error){download(localStorage.getItem(STORAGE_KEY)||'','游戏拆解室-原始数据.txt','text/plain');return;}download(backup(records),'游戏拆解室-备份-'+new Date().toISOString().slice(0,10)+'.json');setToast('备份已导出，包含全部笔记与分析');}
- async function importFile(e){const file=e.target.files?.[0];e.target.value='';if(!file)return;if(file.size>100*1024*1024){setToast('备份文件不能超过 100 MB');return;}try{const incoming=parseBackup(await file.text());setConfirm({title:`导入 ${incoming.length} 条内容？`,body:'导入会合并到现有资料；同一编号内容有变化时保留为另一篇，不覆盖已有内容。',confirmLabel:'合并导入',onConfirm:async()=>{const result=mergeRecords(records,incoming);if(initial.error&&error){setToast('原始资料读取失败，请先导出原始数据后恢复。');setConfirm(null);return;}if(await persist(result.records)){setToast(`已导入 ${result.added} 篇，跳过 ${result.skipped} 篇相同内容`);setConfirm(null);changeView('library');}}});}catch(err){setToast('导入失败：'+err.message);}}
+ async function exportAll(){if(initial.error&&error){download(localStorage.getItem(STORAGE_KEY)||'','游戏拆解室-原始数据.txt','text/plain');return;}try{const full=await hydrateAttachments(records);download(backup(full),'游戏拆解室-备份-'+new Date().toISOString().slice(0,10)+'.json');setToast('备份已导出，包含全部笔记与分析');}catch{setToast('附件读取失败，备份未导出，请检查网络和浏览器存储。');}}
+ async function importFile(e){const file=e.target.files?.[0];e.target.value='';if(!file)return;if(file.size>100*1024*1024){setToast('备份文件不能超过 100 MB');return;}try{const incoming=parseBackup(await file.text());setConfirm({title:`导入 ${incoming.length} 条内容？`,body:'导入会合并到现有资料；同一编号内容有变化时保留为另一篇，不覆盖已有内容。',confirmLabel:'合并导入',onConfirm:async()=>{if(initial.error&&error){setToast('原始资料读取失败，请先导出原始数据后恢复。');setConfirm(null);return;}let existing=records;
+  if(incoming.some(r=>r.attachments.some(f=>f.data)&&records.some(local=>local.id===r.id))){
+   try{existing=await hydrateAttachments(records);}catch{setToast('无法核对现有附件，请检查网络和浏览器存储后重试。');setConfirm(null);return;}
+  }
+  const result=mergeRecords(existing,incoming);
+  if(await persist(result.records)){setToast(`已导入 ${result.added} 篇，跳过 ${result.skipped} 篇相同内容`);setConfirm(null);changeView('library');}}});}catch(err){setToast('导入失败：'+err.message);}}
  function remove(){setConfirm({title:`删除“${record.title}”？`,body:'这条内容将从当前浏览器移除。你可以先导出备份。删除后可通过提示中的“撤销”恢复。',confirmLabel:'删除',danger:true,onConfirm:async()=>{const removed=record;if(await persist(records.filter(r=>r.id!==record.id))){setView('library');setToast('内容已删除');setUndo(removed);}setConfirm(null);}});}
  const [undo,setUndo]=useState(null);
  async function duplicate(){const copied={...structuredClone(record),id:crypto.randomUUID(),title:record.title+'（副本）',status:'草稿',updatedAt:new Date().toISOString()};if(await persist([copied,...records])){select(copied.id);setToast('已复制为一篇新草稿');}}

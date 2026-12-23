@@ -3,7 +3,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {librarySeed} from '../src/librarySeed.js';
 import {libraryAttachments} from '../src/libraryAttachments.js';
-import {backup,parseBackup,noteAttachments} from '../src/model.js';
+import {backup,parseBackup,noteAttachments,loadLibrary,localLibrary} from '../src/model.js';
+
+test('published notes fill old libraries without duplicating edits or undoing later deletions',()=>{
+  const read=text=>loadLibrary({localStorage:{getItem:()=>text}});
+  assert.deepEqual(read(null).records,librarySeed);
+  const edited={...librarySeed[0],title:'仅本机修改'};
+  const extra={...edited,id:'local-only'};
+  const {records}=read(backup([edited,extra]));
+  assert.deepEqual(records,[edited,extra,...librarySeed.slice(1)]);
+  const afterDelete=records.slice(1);
+  assert.deepEqual(read(localLibrary(afterDelete)).records,afterDelete);
+  assert.deepEqual(read('invalid').records,librarySeed);
+  assert.ok(read('invalid').error);
+});
 
 test('published notes round trip and every attachment has an intact downloadable copy',()=>{
   assert.deepEqual(parseBackup(backup(librarySeed)),librarySeed);

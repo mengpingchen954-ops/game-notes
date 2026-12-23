@@ -71,6 +71,9 @@ export function normalizeRecord(r){
 }
 export function parseBackup(text){
   let value;try{value=JSON.parse(text);}catch{throw new Error('文件不是有效的 JSON 备份');}
+  return validatedRecords(value);
+}
+function validatedRecords(value){
   if(value?.version!==1||!Array.isArray(value.records)||value.records.length>5000) throw new Error('不支持的备份格式或版本');
   const records=value.records.map(normalizeRecord);if(new Set(records.map(r=>r.id)).size!==records.length) throw new Error('备份存在重复编号');return records;
 }
@@ -80,9 +83,23 @@ export function mergeRecords(existing,incoming,newId=()=>crypto.randomUUID()){
   for(const record of incoming){const found=result.find(r=>r.id===record.id);if(found&&JSON.stringify(normalizeRecord(found))===JSON.stringify(normalizeRecord(record))){skipped++;continue;}result.push({...record,id:found?newId():record.id});added++;}
   return {records:result,added,skipped};
 }
-export function loadLibrary(){
-  try{const text=localStorage.getItem(STORAGE_KEY);return {records:text?parseBackup(text):structuredClone(librarySeed),error:''};}
-  catch(error){return {records:[],error:'本地资料暂时无法读取。原数据未被覆盖，请先导出原始数据，或导入有效备份。'};}
+export function localLibrary(records){
+  return JSON.stringify({version:1,records,publishedIds:librarySeed.map(r=>r.id)});
+}
+export function loadLibrary(storage=globalThis){
+  try{
+    const text=storage.localStorage.getItem(STORAGE_KEY);
+    if(!text)return {records:structuredClone(librarySeed),error:''};
+    const saved=JSON.parse(text);
+    const records=validatedRecords(saved);
+    // Keep local edits and respect local deletions after the first upgrade.
+    const known=new Set(saved.publishedIds||[]);
+    for(const record of records)known.add(record.id);
+    const missing=librarySeed.filter(r=>!known.has(r.id));
+    return {records:records.concat(structuredClone(missing)),error:''};
+  }catch{
+    return {records:structuredClone(librarySeed),error:'本地资料无法读取，当前显示网站已发布的内容。原数据未被覆盖，请先导出原始数据。'};
+  }
 }
 export function noteContent(r){return [r.subtitle&&`来源：${r.subtitle}`,r.genre&&`分类：${r.genre}`,r.tags.length&&`标签：${r.tags.join('、')}`,r.summary,r.notes,r.takeaways,r.sources].filter(Boolean).join('\n\n');}
 export function noteAttachments(r){

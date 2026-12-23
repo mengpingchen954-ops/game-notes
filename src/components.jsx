@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Layers3,Library,Star,Flag,FilePenLine,Plus,ArrowUpRight,ArrowRight,Search,Download,Upload,BookOpen,CalendarDays,Target,SlidersHorizontal,RotateCw,AudioLines,X,Check,Trash2,Copy,NotebookPen,Users,Workflow,Terminal,ExternalLink,Gamepad2,Flame} from 'lucide-react';
 import {sections,completion,noteContent,noteAttachments,sortRecords,sortOptions,MAX_NOTE_ATTACHMENT_BYTES,MAX_NOTE_ATTACHMENTS} from './model';
+import {librarySeed} from './librarySeed';
 import {putAttachment} from './attachmentStore';
 import {knowledgeNotes} from './knowledge';
 import {worldbuildingNotes} from './worldbuilding';
@@ -34,7 +35,7 @@ export function Sidebar({records,view,activeId,onView,onSelect,onNew,onImport,on
   <div className="rail-label studio-label">开发与商业笔记</div><nav className="studio-nav" aria-label="开发与商业笔记">{knowledgeNotes.map(({key,label})=><button key={key} className={'nav-item '+(view===key?'selected':'')} aria-current={view===key?'page':undefined} onClick={()=>onView(key)}><BookOpen size={18}/>{label}</button>)}</nav>
   <div className="rail-label studio-label">工作室模块</div><nav className="studio-nav">{studioModules.slice(1).filter(({key})=>key!=='plan'&&key!=='lab').map(({key,icon:Icon,label})=><button key={key} className={'nav-item '+(view===key?'selected':'')} onClick={()=>onView(key)}><Icon size={18}/>{label}</button>)}</nav>
   <div className="rail-label recent-label">最近编辑</div><div className="recent-list">{[...records].sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt)).slice(0,6).map(r=><button key={r.id} className={'recent-item '+(view==='detail'&&activeId===r.id?'selected':'')} onClick={()=>onSelect(r.id)}><span className="tiny-dot"/><span>{r.title}</span>{r.favorite&&<Star size={12}/>}</button>)}{records.length===0&&<p className="rail-empty">下一次灵感，从这里开始。</p>}</div>
-  <div className="sidebar-bottom"><div className="backup-actions"><button onClick={onImport}><Upload size={15}/>导入</button><button onClick={onExport}><Download size={15}/>备份</button></div><div className="storage-note"><span className="online-dot"/>资料保存在当前浏览器</div><p>把每一次游玩，变成设计积累。</p></div>
+  <div className="sidebar-bottom"><div className="backup-actions"><button onClick={onImport}><Upload size={15}/>导入</button><button onClick={onExport}><Download size={15}/>备份</button></div><div className="storage-note"><span className="online-dot"/>网站已发布 {librarySeed.length} 条 · 编辑仅存本机</div><p>把每一次游玩，变成设计积累。</p></div>
  </aside></>;
 }
 export function Formula({gamble=false,onSection}){
@@ -82,7 +83,7 @@ export function LibraryView({records,mode,onSelect,onNew,onImportant,importanceS
    <select aria-label="类型筛选" value={genre} onChange={e=>setGenre(e.target.value)}><option value="all">全部类型</option>{genres.map(g=><option key={g}>{g}</option>)}</select>
    <select aria-label="排序方式" value={sort} onChange={e=>onSort(e.target.value)}>{sortOptions.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
   </div>
-  <div className="list-count">{filtered.length} 条内容<span>灵感先落下来，价值才有机会留下。</span></div>
+  <div className="list-count">{filtered.length} 条内容{mode==='library'&&import.meta.env.PROD&&<a className="published-download" href={import.meta.env.BASE_URL+'library-backup.json'} download="游戏灵感库-网站备份.json"><Download size={16}/>下载网站备份（{librarySeed.length} 条，含附件）</a>}</div>
   <div className="game-list">{filtered.map((r,i)=><div className={'game-row '+(r.important?'is-important':'')} key={r.id}>
    <button className="row-open" onClick={()=>onSelect(r.id)}>
     <span className="row-index">{String(i+1).padStart(2,'0')}</span>

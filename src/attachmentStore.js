@@ -71,13 +71,17 @@ export function withoutAttachmentData(records) {
   }));
 }
 
-export async function hydrateAttachments(records) {
+export async function hydrateAttachments(records, {includePublished=true}={}) {
   const hydrated = [];
   for (const record of records) {
     const attachments = [];
     for (const file of record.attachments || []) {
       if (typeof file.data === 'string' && file.data.startsWith('data:')) {
         await putAttachment(file.id, await (await fetch(file.data)).blob());
+        attachments.push(file);
+        continue;
+      }
+      if (!includePublished && libraryAttachments[file.id]) {
         attachments.push(file);
         continue;
       }
@@ -89,6 +93,8 @@ export async function hydrateAttachments(records) {
         if (blob.size !== file.size) throw new Error(`附件大小不符：${file.name}`);
         await putAttachment(file.id, blob);
       }
+      // Servers may add a charset to HTML. Match the original file type in backups.
+      if (blob && libraryAttachments[file.id] && file.type) blob = blob.slice(0, blob.size, file.type);
       attachments.push(blob ? {...file, data: await blobToDataUrl(blob)} : file);
     }
     hydrated.push({...record, attachments});
