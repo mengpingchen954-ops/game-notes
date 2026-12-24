@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import {hotspotGroups, hotspotTopics, groupForKey, topicForKey, topicsForGroup} from '../src/hotspotData.js';
 
 test('hotspot lab includes fusion and comeback as separate groups after handmade studios', () => {
-  assert.deepEqual(hotspotGroups.map(group => group.key), ['selection', 'translation', 'validation', 'production', 'philosophy', 'ai-indie', 'music-gameplay', 'handmade-studio', 'casual-fusion', 'comeback-survival']);
-  assert.equal(hotspotTopics.length, 41);
+  assert.deepEqual(hotspotGroups.map(group => group.key), ['selection', 'translation', 'validation', 'production', 'philosophy', 'ai-indie', 'music-gameplay', 'handmade-studio', 'casual-fusion', 'comeback-survival', 'idealabs']);
+  assert.equal(hotspotTopics.length, 47);
   assert.equal(new Set(hotspotTopics.map(topic => topic.key)).size, hotspotTopics.length);
   for (const group of hotspotGroups) {
     const topics = topicsForGroup(group.key);
-    assert.equal(topics.length, group.key === 'comeback-survival' ? 5 : group.key === 'casual-fusion' ? 6 : group.key === 'handmade-studio' ? 8 : group.key === 'philosophy' || group.key === 'music-gameplay' ? 4 : group.key === 'ai-indie' ? 2 : 3);
+    const counts = {'comeback-survival':5, 'casual-fusion':6, 'handmade-studio':8, philosophy:4, 'music-gameplay':4, 'ai-indie':2, idealabs:6};
+    assert.equal(topics.length, counts[group.key] ?? 3);
     assert.ok(group.title && group.description);
     for (const topic of topics) {
       assert.equal(topicForKey(topic.key), topic);

@@ -27,7 +27,7 @@ function linkifyPlatformCell(cell) {
 
 function TopicCard({topic, onOpen}) {
   return <button type="button" className="lab-topic-card" onClick={() => onOpen(topic.key)}>
-    <span className="lab-topic-card-top"><span>{topic.label}</span><ArrowUpRightIcon/></span>
+    <span className="lab-topic-card-top"><span>{topic.label}{topic.privateIndex != null && ' · 加密'}</span><ArrowUpRightIcon/></span>
     <strong>{topic.title}</strong>
     <p>{topic.summary}</p>
     <span className="lab-topic-tags">{topic.tags.map(tag => <em key={tag}>{tag}</em>)}</span>
@@ -50,8 +50,60 @@ function SectionContent({section, id}) {
   </section>;
 }
 
+async function readInterview(password) {
+  const response = await fetch(import.meta.env.BASE_URL + 'interview.bin');
+  if (!response.ok) throw new Error('network');
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const raw = new TextEncoder().encode(password.replace(/[-\s]/g, ''));
+  const material = await crypto.subtle.importKey('raw', raw, 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey(
+    {name: 'PBKDF2', salt: bytes.slice(0, 16), iterations: 750000, hash: 'SHA-256'},
+    material, {name: 'AES-GCM', length: 256}, false, ['decrypt']
+  );
+  const data = await crypto.subtle.decrypt({name: 'AES-GCM', iv: bytes.slice(16, 28)}, key, bytes.slice(28));
+  return JSON.parse(new TextDecoder().decode(data));
+}
+
+function InterviewAccess({topic, onOpen, onView}) {
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState('');
+  async function submit(event) {
+    event.preventDefault();
+    const field = event.currentTarget.elements.namedItem('phrase');
+    const value = field.value;
+    field.value = '';
+    setBusy(true);
+    setError('');
+    try { onOpen(await readInterview(value)); }
+    catch (e) {
+      setError(e.name === 'OperationError' ? '密码不正确，请重试。' : '暂时无法打开笔记，请检查网络后重试。');
+    } finally { setBusy(false); }
+  }
+  return <div className="lab-module">
+    <button type="button" className="lab-back" onClick={()=>onView('lab:idealabs')}><ArrowLeft size={17}/>艾达乐博面试准备</button>
+    <header className="lab-header"><h1>{topic.title}</h1><p>{topic.summary}</p></header>
+    <form className="interview-access" onSubmit={submit}>
+      <label htmlFor="interview-pass">作品集访问密码</label>
+      <div><input type="password" autoComplete="off" id="interview-pass" name="phrase" required/>
+        <button className="primary" disabled={busy}>{busy ? '解锁中…' : '解锁个人笔记'}</button></div>
+      <p role="status">{error || '密码只在本机验证。刷新页面或离开模块后需重新解锁。'}</p>
+    </form>
+  </div>;
+}
+
 export default function HotspotLab({topicKey, groupKey, onView}) {
   const topic = topicForKey(topicKey);
+  const [privateNotes, setPrivateNotes] = React.useState(null);
+  const inInterview = (topic?.group ?? groupKey) === 'idealabs';
+  React.useEffect(() => { if (!inInterview) setPrivateNotes(null); }, [inInterview]);
+  if (topic?.privateIndex != null) {
+    if (!privateNotes) return <InterviewAccess topic={topic} onOpen={setPrivateNotes} onView={onView}/>;
+    const sections = privateNotes[topic.privateIndex];
+    const contents = sections.map(({title}) => ({label:title, sectionTitle:title}));
+    const checklist = topic.checklist;
+    return <><div className="interview-lock"><button className="lab-back" onClick={()=>setPrivateNotes(null)}><ShieldCheck size={16}/>锁定个人笔记</button></div>
+      <TopicDetail topic={{...topic, sections, contents, checklist}} onView={onView}/></>;
+  }
   if (topic) return <TopicDetail topic={topic} onView={onView}/>;
   const group = groupForKey(groupKey);
   if (group) return <GroupOverview group={group} onView={onView}/>;

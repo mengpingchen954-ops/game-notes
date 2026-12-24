@@ -1,0 +1,29 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>买量 A/B 计算器 · 游戏拆解室</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#182f35;font:16px/1.75 "Microsoft YaHei","PingFang SC",sans-serif}header{background:#12373d;color:white;padding:45px 0 36px}main,header>div,nav>div{width:min(1080px,92%);margin:auto}h1,h2,h3{line-height:1.35;letter-spacing:-.02em}h1{font-size:clamp(30px,5vw,50px);margin:12px 0}h2{font-size:clamp(23px,3.4vw,30px);margin:0 0 18px}h3{font-size:19px;margin:22px 0 8px}p{margin:.6em 0}a{color:#006962;text-underline-offset:4px}nav{background:white;border-bottom:1px solid #d8dfd8}nav div{display:flex;gap:8px 24px;flex-wrap:wrap;padding:12px 0}nav a{font-size:15px;text-decoration:none;font-weight:bold}section{padding:34px 0;border-bottom:1px solid #c7d4cd}header small{color:#9ee6cc;letter-spacing:.12em}header p{color:#d2e9e5;max-width:780px}h2 em{color:#15796b;font-style:normal;margin-right:12px}small,.note{font-size:14px;color:#476467}.scroll{overflow:auto;margin:15px 0}table{border-collapse:collapse;background:#fff;width:100%;min-width:710px;font-size:15px;line-height:1.65;font-variant-numeric:tabular-nums}th,td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid #dbe5df}th{background:#235157;color:#fff;white-space:nowrap}td:first-child{font-weight:bold;min-width:95px}tr:nth-child(even){background:#f0f6f3}aside{padding:14px 18px;border-left:4px solid #147465;background:#e3f1eb;margin:16px 0}ul,ol{padding-left:1.5em}li{margin:.45em 0}.warn{border-color:#be6f32;background:#fff0da}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr));gap:15px}.box{background:white;border-top:4px solid #227e72;padding:16px 19px}.box h3{margin:0 0 9px}.box p{font-size:15px}.box b{color:#006c5e}input{font:inherit;font-variant-numeric:tabular-nums;color:#173f42;background:#fff;border:1px solid #8eaaa3;width:100%;padding:4px 6px;border-radius:4px}button{font:inherit;background:#185953;border:none;color:white;border-radius:6px;padding:5px 16px;cursor:pointer}#tool table{min-width:0}#tool th,#tool td{padding:7px 9px}#tool table td:not(:first-child){width:32%}#tool td:first-child{min-width:0}#tool .grid{align-items:start}#tool h3{margin-top:12px}#result{font-weight:600}a:hover{text-decoration-thickness:2px}footer{padding:24px 0 52px;color:#476467;font-size:14px} @media(max-width:640px){body{font-size:15px}.scroll table{min-width:660px}section{padding:25px 0}header{padding:26px 0}th,td{padding:9px}nav div{gap:6px 14px}}@media print{body{background:white;font-size:10pt}header{background:white;color:#12373d;padding:0}header p,header small,th{color:#12373d}nav,button{display:none}section{padding:14px 0}table,.scroll table{min-width:0;font-size:9pt}tr,h2,h3,.box,aside{break-inside:avoid}h2,h3{break-after:avoid}th,td{padding:6px}main,header>div{width:100%}.scroll{overflow:visible}.grid{display:block}.box{margin-bottom:8px;padding:8px}#tool{break-before:page}}
+body{background:#f6f7fa;color:#222530}th,button{background:#3d5032}aside{background:#eef4e7;border-left-color:#849c4c}nav a,h2 em{color:#556b35}</style><nav><div><a href="./#lab/idealabs-metrics">← 返回广告数据与放量</a></div></nav><main><section id="tool"><h2>买量 A/B 计算器</h2>
+<p>默认值为教学模拟。只在本页计算，刷新还原示例。按同一币种、同一批安装填写。D1 为安装后次日回访人数，D7 收入为相同成熟窗口内广告与内购收入之和。出站点击仅计前往商店的点击，安装只填点击归因安装。</p>
+<div class="grid"><div><h3>输入原始数据</h3><table><thead><tr><th>数据项</th><th>A 组</th><th>B 组</th></tr></thead><tbody id="inputs"></tbody></table><p><button type="button" id="reset">恢复模拟数据</button></p></div>
+<div><h3>自动计算</h3><table><thead><tr><th>指标</th><th>A 组</th><th>B 组</th></tr></thead><tbody id="outputs"></tbody></table></div></div>
+<aside id="result" aria-live="polite"></aside><small>CTR ＝ 出站点击 ÷ 曝光　·　CVR ＝ 点击归因安装 ÷ 出站点击　·　回访成本 ＝ 花费 ÷ D1 人数　·　ROAS ＝ 同期累计收入 ÷ 花费。此表只做算术对照，无法检验随机性、统计显著性或长期盈利。</small></section></main><script>
+const byId=id=>document.getElementById(id);
+const seed=[[6000,500000,20000,1600,320,1500],[6000,500000,15000,2250,675,2700]];
+const labels=['花费','曝光','出站点击','安装','D1 人数','D7 收入'];
+const names=['CPM','出站 CTR','点击安装 CVR','IPM','CPI','D1 留存','千次曝光 D1 人数','D1 回访成本','D7 ROAS'];
+const pct=[1,2,5,8];
+function stats([cost,imp,clk,ins,ret,rev]){
+  if(!(cost>0&&imp>0)||[cost,imp,clk,ins,ret,rev].some(v=>!Number.isFinite(v)||v<0)||![imp,clk,ins,ret].every(Number.isInteger)||clk>imp||ins>clk||ret>ins||(!ins&&rev))return null;
+  return [cost*1000/imp,clk/imp,clk?ins/clk:null,ins*1000/imp,ins?cost/ins:null,ins?ret/ins:null,ret*1000/imp,ret?cost/ret:null,rev/cost];
+}
+function display(n,i){return n===null?'—':pct.includes(i)?(n*100).toFixed(2)+'%':n.toFixed(2)}
+function refresh(){
+ const pair=[0,1].map(g=>stats(labels.map((_,i)=>byId('f'+g+i).valueAsNumber)));
+ const [a,b]=pair;
+ byId('outputs').innerHTML=names.map((n,i)=>'<tr><td>'+n+'</td>'+pair.map(v=>'<td>'+(v?display(v[i],i):'—')+'</td>').join('')+'</tr>').join('');
+ if(!a||!b){byId('result').textContent='请填齐非负数。花费与曝光需大于零，人数与次数填整数，按单次出站口径满足曝光 ≥ 点击 ≥ 安装 ≥ D1 人数，无安装时收入须为零。';return}
+ const change=(x,y,unit)=>x===null||y===null?'无法比较':(y>x?'增加 ':y<x?'减少 ':'持平')+(x===y?'':Math.abs(y-x).toFixed(2)+unit);
+ byId('result').textContent='B 相比 A，CPM '+change(a[0],b[0],'')+'，IPM '+change(a[3],b[3],'')+'，CPI '+change(a[4],b[4],'')+'，每千次曝光的 D1 回访'+change(a[6],b[6],' 人')+'，D7 ROAS '+change(a[8]*100,b[8]*100,' 个百分点')+'。';
+}
+byId('inputs').innerHTML=labels.map((n,i)=>'<tr><td>'+n+'</td>'+[0,1].map(g=>'<td><input type="number" min="0" step="'+(i===0||i===5?'any':'1')+'" aria-label="'+(g?'B':'A')+'组'+n+'" id="f'+g+i+'"></td>').join('')+'</tr>').join('');
+function resetData(){seed.forEach((row,g)=>row.forEach((v,i)=>byId('f'+g+i).value=v));refresh()}
+byId('reset').onclick=resetData;byId('inputs').oninput=refresh;resetData();
+</script></html>

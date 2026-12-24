@@ -4,6 +4,7 @@ import {musicGameLabTopics} from './musicGameLab.js';
 import {handmadeStudioLabTopics} from './handmadeStudioLab.js';
 import {casualFusionLabTopics} from './casualFusionLab.js';
 import {comebackSurvivalLabTopics} from './comebackSurvivalLab.js';
+import {idealabsTopics} from './idealabsLab.js';
 
 export const hotspotGroups = [
   {
@@ -27,10 +28,12 @@ export const hotspotGroups = [
   {key: 'music-gameplay', number: '07', title: '音乐游戏玩法', description: '按核心互动整理六大玩法家族，再用操作、谱面、判定与模式对照受欢迎的代表作品。'},
   {key: 'handmade-studio', number: '08', title: '手作饰品游戏', description: '手作与模拟经营的20个方向、优先级与差异化：玩法规则、竞品参考、3D 写实可爱风及原型验收。'},
   {key: 'casual-fusion', number: '09', title: '玩法融合与商业选题', description: '50个组合方向、8个候选按路线比较：旧珠新约原型规则、花艺备选、工坊调度与关卡产能验证。'},
-  {key: 'comeback-survival', number: '10', title: '逆袭成长与末日重建', description: '古代穿越翻身与丧尸晶核堡垒：类型定位、成长循环、十二款参考、差异化与小原型验证。'}
+  {key: 'comeback-survival', number: '10', title: '逆袭成长与末日重建', description: '古代穿越翻身与丧尸晶核堡垒：类型定位、成长循环、十二款参考、差异化与小原型验证。'},
+  {key: 'idealabs', number: '11', title: '艾达乐博面试准备', description: '从四版广告的真实差异讲到产品理解、数据诊断和试玩设计。先练一分钟介绍，再用一个具体项目应对追问。'}
 ];
 
 export const hotspotTopics = [
+  ...idealabsTopics,
   {
     key: 'harpagia-case', group: 'ai-indie', label: 'Harpagia 案例',
     title: '用 AI 做小众游戏：从开发到持续经营',
